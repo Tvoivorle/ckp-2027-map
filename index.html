@@ -67,7 +67,28 @@ const pct=s=>s==null?'—':fmt1.format(100*s)+'%';
 const med=arr=>{if(!arr.length)return null;const v=[...arr].sort((a,b)=>a-b);return v.length%2?v[(v.length-1)/2]:(v[v.length/2-1]+v[v.length/2])/2};
 const unique=arr=>[...new Set(arr.filter(Boolean))].sort((a,b)=>a.localeCompare(b,'ru'));
 const opts=(id,items)=>{const sel=EL(id);for(const str of unique(items)){const op=document.createElement('option');op.value=str;op.textContent=str;sel.append(op)}};
-opts('direction',ALL.map(r=>r.direction));opts('level',ALL.map(r=>r.level));
+const directionCodeByLevel=new Map([
+ ['Программа бакалавриата', /^\d{2}\.03\.\d{2}(?=\s|$)/],
+ ['Программа магистратуры', /^\d{2}\.04\.\d{2}(?=\s|$)/],
+ ['Программа специалитета', /^\d{2}\.05\.\d{2}(?=\s|$)/],
+ ['Программа подготовки научных и научно-педагогических кадров в аспирантуре (адъюнктуре)', /^\d\.\d\.\d{1,2}(?=\s|$)/],
+]);
+
+function updateDirectionOptions(){
+ const level=EL('level').value;
+ const code=directionCodeByLevel.get(level);
+ const select=EL('direction');
+ const previousDirection=select.value;
+ const directions=ALL.filter(record=>!level||record.level===level)
+  .map(record=>record.direction)
+  .filter(direction=>!code||code.test(direction));
+ select.replaceChildren(select.options[0]);
+ opts('direction',directions);
+ select.value=directions.includes(previousDirection)?previousDirection:'';
+}
+
+opts('level',ALL.map(r=>r.level));
+updateDirectionOptions();
 let current=[],regions=new Map(),selected=null,page=0,geoFeatures=null,svg=null,g=null,path=null,zoom=null,lastDomain=[0,1];const pageSize=18;
 
 // Unified suggestions by registration number: one legal entity can be both customer and employer.
@@ -227,8 +248,9 @@ renderMapColors();
 EL('zoomIn').onclick=()=>svg.transition().duration(300).call(zoom.scaleBy,1.5);EL('zoomOut').onclick=()=>svg.transition().duration(300).call(zoom.scaleBy,1/1.5);EL('resetView').onclick=()=>svg.transition().duration(350).call(zoom.transform,d3.zoomIdentity);
 let resizeTimer=null;window.addEventListener('resize',()=>{clearTimeout(resizeTimer);resizeTimer=setTimeout(()=>{if(!geoFeatures)return;width=wrap.clientWidth;height=wrap.clientHeight;svg.attr('viewBox',`0 0 ${width} ${height}`);proj.fitExtent([[20,20],[width-20,height-20]],{type:'FeatureCollection',features:geoFeatures});mapGroup.selectAll('path').attr('d',path)},150)})
 }
-['metric','level','direction','status','minsalary','onlyPaid'].forEach(id=>EL(id).addEventListener(id==='minsalary'?'input':'change',apply));
-EL('clearFilters').onclick=()=>{for(const id of ['metric','level','direction','status','search','minsalary'])EL(id).value=id==='metric'?'salary':'';EL('onlyPaid').checked=false;selected=null;selectedOrgId=null;closeOrgSuggestions();apply()};
+['metric','direction','status','minsalary','onlyPaid'].forEach(id=>EL(id).addEventListener(id==='minsalary'?'input':'change',apply));
+EL('level').addEventListener('change',()=>{updateDirectionOptions();apply()});
+EL('clearFilters').onclick=()=>{for(const id of ['metric','level','direction','status','search','minsalary'])EL(id).value=id==='metric'?'salary':'';EL('onlyPaid').checked=false;selected=null;selectedOrgId=null;closeOrgSuggestions();updateDirectionOptions();apply()};
 EL('prevPage').onclick=()=>{page=Math.max(0,page-1);renderTable()};EL('nextPage').onclick=()=>{page++;renderTable()};EL('exportCsv').onclick=exportCsv;
 EL('tbody').addEventListener('click',ev=>{const b=ev.target.closest('[data-details]');if(b){const target=EL('detail-'+b.dataset.details);if(target)target.classList.toggle('open')}});
 EL('regionDetails').addEventListener('click',ev=>{const item=ev.target.closest('[data-region]');if(item)regionSelect(item.dataset.region)});
